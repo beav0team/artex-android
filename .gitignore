@@ -1,0 +1,13 @@
+# build output
+build/
+dist/
+
+# signing material — never commit keys
+.signing/
+*.jks
+*.keystore
+
+# editor / OS noise
+.idea/
+*.iml
+.DS_Store

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ARTEX</string>
+
+    <string name="menu_reload">Reload</string>
+    <string name="menu_server">Server address</string>
+    <string name="menu_browser">Open in browser</string>
+    <string name="menu_about">About</string>
+
+    <string name="server_title">ARTEX server</string>
+    <string name="server_hint">http://192.168.1.10:8787</string>
+    <string name="server_message">Address of your self-hosted ARTEX instance, including the port (default 8787).</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="error_title">Cannot reach the server</string>
+    <string name="retry">Retry</string>
+    <string name="change_server">Change server</string>
+
+    <string name="choose_file">Choose file</string>
+
+    <string name="about_title">ARTEX Mobile</string>
+    <string name="about_text">Unofficial Android client for ARTEX, the self-hosted autonomous pentesting platform.\n\nThis app is a shell around your own server: it stores no credentials of its own, and all data stays on the instance you point it at.\n\nVersion 0.1.0</string>
+
+    <string name="cert_title">Untrusted certificate</string>
+    <string name="cert_message">The server presented a certificate Android does not trust. This is normal for a self-hosted instance using a self-signed certificate.\n\nOnly continue if you control that server.</string>
+    <string name="cert_continue">Continue</string>
+
+    <string name="back_exit">Press back again to exit</string>
+    <string name="bad_url">Enter a valid http:// or https:// address</string>
+</resources>
