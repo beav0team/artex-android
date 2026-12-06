@@ -27,8 +27,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 
-VERSION_NAME="0.1.1"
-VERSION_CODE="2"
+VERSION_NAME="0.2.0"
+VERSION_CODE="3"
 MIN_SDK=26
 TARGET_SDK=36
 
@@ -59,10 +59,11 @@ fi
 
 # --- d8 ---------------------------------------------------------------------
 D8=""
-for candidate in "$BT/d8" "$SDK/cmdline-tools/latest/bin/d8"; do
+for candidate in "$BT/d8" "$SDK/cmdline-tools/latest/bin/d8" "$(command -v d8 || true)"; do
+  [ -n "$candidate" ] || continue
   if [ -x "$candidate" ] && can_run "$candidate" --version; then D8="$candidate"; break; fi
 done
-[ -n "$D8" ] || { echo "build: d8 not found (install Android cmdline-tools)" >&2; exit 2; }
+[ -n "$D8" ] || { echo "build: d8 not found (install Android cmdline-tools, or Termux 'd8' package)" >&2; exit 2; }
 
 # --- zipalign ---------------------------------------------------------------
 ZIPALIGN=""

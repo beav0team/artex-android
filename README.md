@@ -8,15 +8,42 @@ Android app so you can drive an engagement from a phone: same UI, same session,
 no desktop in the loop.
 
 <p align="left">
-  <img src="docs/screenshot.png" width="300" alt="ARTEX Mobile running a task view">
+  <img src="docs/setup-0.2.png" width="240" alt="First-run: connect to your ARTEX instance">
+  <img src="docs/console-0.2.png" width="240" alt="ARTEX console inside the app, dark theme">
+  <img src="docs/new-task-0.2.png" width="240" alt="Creating a task from the phone">
 </p>
 
-The same app, signed in to an ARTEX instance hosted **on the phone itself**
-(no remote server in the loop):
+The console, task graph and findings are still ARTEX's own SPA — the app adds
+the native shell around it: a first-run screen, a real toolbar, a themed error
+state, and Android plumbing for uploads, downloads and the back button.
 
-<p align="left">
-  <img src="docs/panel.png" width="300" alt="ARTEX panel served from the device">
-</p>
+## What 0.2.0 adds
+
+The 0.1.x app was a WebView with a stock action bar and a server-address dialog.
+0.2.0 replaces that shell with a small, deliberate UI:
+
+- **Native first-run screen** — server address with inline validation, example
+  placeholder, `http://` assumed, and an `X` to cancel when you are only
+  changing servers. It scrolls above the keyboard on small screens.
+- **Custom toolbar** — back/forward aware of the SPA's history, page title and
+  host, reload that becomes stop while loading, and an overflow menu with
+  *Change server*, *Open in browser*, *Copy address* and *About*.
+- **Honest failure state** — a full-screen "Can't reach the server" view with
+  the host, the WebView error code, *Try again* and *Change server*. It replaces
+  the raw Chromium error page.
+- **Dark by construction** — `Theme.Material.NoActionBar` means dialogs, the
+  SSL prompt, the file picker and the overflow menu stay dark even when the
+  system is in light mode.
+- **Edge-to-edge** — status/navigation bar and IME insets are handled on API
+  30+; content never hides under the keyboard or the gesture bar.
+- **Session and WebView state** — cookies are flushed, and the back/forward
+  list is saved across process death, so Android reclaiming the app does not
+  throw you back to the login screen.
+- **Mobile WebView behaviour** — pinch zoom, a user-agent suffix
+  (`ArtexMobile/0.2.0`), uploads restricted to the requested accept types, and
+  downloads that carry the session cookie.
+- **Adaptive icon** — including a monochrome layer for themed icons on
+  Android 13+.
 
 ## Why a wrapper instead of a native UI
 
@@ -71,9 +98,10 @@ ssh -L 8787:127.0.0.1:8787 user@your-server
 No Gradle, no AndroidX, no dependencies — the build is a shell script.
 
 ```sh
-# requirements: JDK 17, Android SDK (platform android-34+, build-tools), zip
+# requirements: JDK 17+ (tested on 21), Android SDK (platform android-36,
+# build-tools), zip
 export ANDROID_HOME=$HOME/android-sdk
-./build.sh
+bash build.sh
 # -> dist/artex-mobile-<version>.apk
 ```
 
@@ -93,6 +121,7 @@ back to the distro equivalents, which are native:
 
 ```sh
 Debian/Ubuntu: apt install aapt zipalign apksigner
+Termux:        pkg install aapt d8 zip openjdk-21
 ```
 
 It also probes the platform jar, because old `aapt2` builds cannot read the
@@ -102,21 +131,44 @@ an ARM64 Android device.
 
 ## Running ARTEX itself on the same device
 
-A phone can host the panel. The database is the only real obstacle, and it is a
-kernel property, not a disk or CPU one:
+A phone can host the panel, and that is how the screenshots above were taken:
+ARTEX 0.7.1, PostgreSQL 18.7 and this app on one Android 16 / arm64 device,
+with no root.
 
-- Android kernels are commonly built **without** `CONFIG_SYSVIPC` and without
-  POSIX message queues. PostgreSQL then dies during `initdb` with
+**Termux PostgreSQL** (verified on Android 16):
+
+```sh
+pkg install postgresql
+initdb -D ~/.artex-pg -U artex -A trust --encoding=UTF8 --locale=C
+pg_ctl -D ~/.artex-pg \
+  -o "-p 5433 -k $PREFIX/tmp -c listen_addresses=127.0.0.1" \
+  -l ~/.artex-pg.log start
+createdb -h 127.0.0.1 -p 5433 -U artex artex
+
+ARTEX_PG_DSN='postgres://artex@127.0.0.1:5433/artex?sslmode=disable' \
+ARTEX_SANDBOX=off ARTEX_ALLOW_UNISOLATED=1 \
+./artex -addr 127.0.0.1:8787 -data "$PWD/data"
+termux-wake-lock
+```
+
+On first start ARTEX prints a one-time setup token for `/setup`; the admin
+username is `ARTEX`. Set the password there, then point this app at
+`http://127.0.0.1:8787`.
+
+Two details matter:
+
+- **Isolation is degraded.** Termux cannot drop privileges without root, so
+  agent Bash and file tools run with the panel's own uid. The console shows a
+  red banner saying so; keep the panel on `127.0.0.1` and treat it as a test
+  instance. Reach it from a laptop with `ssh -L 8787:127.0.0.1:8787`, not by
+  binding `0.0.0.0`.
+- **Older kernels may lack shared memory.** Android kernels are sometimes built
+  without `CONFIG_SYSVIPC`, and then PostgreSQL dies during `initdb` with
   `could not create shared memory segment: Function not implemented`
-  (`shmget` → `ENOSYS`) — even as root, and even with a writable `/dev/shm`.
-- Docker is unavailable too, so ARTEX runs with `ARTEX_SANDBOX=off` and
-  `ARTEX_ALLOW_UNISOLATED=1`. That is a real degradation: agent Bash executes
-  as the panel's own uid instead of in a disposable worker container.
+  (`shmget` → `ENOSYS`). Use remote PostgreSQL or PGlite instead.
 
-Two working database routes:
-
-**1. Remote PostgreSQL** (simplest, recommended): point the panel at a managed
-instance and bind it to loopback.
+**Remote PostgreSQL** (simplest if the phone kernel is one of those): point the
+panel at a managed instance and bind it to loopback.
 
 ```sh
 ARTEX_PG_DSN='postgres://user:pass@host:5432/artex?sslmode=require' \
@@ -124,10 +176,10 @@ ARTEX_SANDBOX=off ARTEX_ALLOW_UNISOLATED=1 \
 ./artex -addr 127.0.0.1:8787
 ```
 
-**2. PostgreSQL on the phone via PGlite** (no VM, no root): PGlite is
-PostgreSQL compiled to WASM, so shared memory lives in its own heap and the
-kernel is never asked for `shmget`. `@electric-sql/pglite-socket` exposes it
-over the real wire protocol:
+**PostgreSQL on the phone via PGlite** (no VM, no root): PGlite is PostgreSQL
+compiled to WASM, so shared memory lives in its own heap and the kernel is
+never asked for `shmget`. `@electric-sql/pglite-socket` exposes it over the
+real wire protocol:
 
 ```sh
 npm i @electric-sql/pglite @electric-sql/pglite-socket
@@ -135,19 +187,13 @@ npm i @electric-sql/pglite @electric-sql/pglite-socket
 node server.mjs
 ```
 
-Two details matter with that setup:
+The socket server multiplexes several client connections onto **one** backend
+session, so pgx's prepared-statement cache collides (`prepared statement
+"stmtcache_…" already exists`, SQLSTATE 42P05). Disable it in the DSN:
 
-- The socket server multiplexes several client connections onto **one** backend
-  session, so pgx's prepared-statement cache collides
-  (`prepared statement "stmtcache_…" already exists`, SQLSTATE 42P05). Disable
-  it in the DSN:
-  `?statement_cache_capacity=0&default_query_exec_mode=simple_protocol`
-- Keep the panel on `127.0.0.1`. Sandbox-off means anyone who can reach the
-  port reaches an agent running with your uid. Reach it from a laptop with
-  `ssh -L 8787:127.0.0.1:8787`, not by binding `0.0.0.0`.
-
-On first start ARTEX prints a one-time setup token for `/setup`; the admin
-username is `ARTEX`, and the password you set there is what this app uses.
+```
+?statement_cache_capacity=0&default_query_exec_mode=simple_protocol
+```
 
 ## What this app is not
 

@@ -2,30 +2,50 @@
 <resources>
     <string name="app_name">ARTEX</string>
 
+    <!-- first run / change server -->
+    <string name="setup_eyebrow">ARTEX MOBILE</string>
+    <string name="setup_title">Connect to your instance</string>
+    <string name="setup_body">Point the app at the ARTEX panel you run. The console, task graph and findings open here, wrapped in native chrome.</string>
+    <string name="server_label">SERVER ADDRESS</string>
+    <string name="server_hint">http://192.168.1.10:8787</string>
+    <string name="server_help">Host and port are enough — http:// is assumed.</string>
+    <string name="connect">Connect</string>
+    <string name="connecting_to">Connecting to %1$s</string>
+    <string name="setup_footnote">No account is stored on this device. Everything stays on the server you point at.</string>
+
+    <!-- toolbar + menu -->
+    <string name="back">Back</string>
+    <string name="more">More options</string>
+    <string name="stop">Stop loading</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_server">Server address</string>
     <string name="menu_browser">Open in browser</string>
     <string name="menu_about">About</string>
+    <string name="not_connected">Not connected</string>
 
-    <string name="server_title">ARTEX server</string>
-    <string name="server_hint">192.168.1.10:8787</string>
-    <string name="server_message">Address of your self-hosted ARTEX instance, including the port (default 8787).</string>
-    <string name="connect">Connect</string>
-    <string name="cancel">Cancel</string>
-
-    <string name="error_title">Cannot reach the server</string>
-    <string name="retry">Retry</string>
+    <!-- connection error -->
+    <string name="error_title">Can’t reach the server</string>
+    <string name="error_body">Check that the ARTEX panel is running and that this phone can reach it.</string>
+    <string name="retry">Try again</string>
     <string name="change_server">Change server</string>
 
-    <string name="choose_file">Choose file</string>
-
+    <!-- about -->
     <string name="about_title">ARTEX Mobile</string>
-    <string name="about_text">Unofficial Android client for ARTEX, the self-hosted autonomous pentesting platform.\n\nThis app is a shell around your own server: it stores no credentials of its own, and all data stays on the instance you point it at.\n\nVersion 0.1.1</string>
+    <string name="about_version">Version 0.2.0</string>
+    <string name="about_text">An unofficial Android client for ARTEX, the self-hosted autonomous pentesting platform.\n\nThis is native chrome around your own server: no credentials are stored here, and all data stays on the instance you point it at.</string>
+    <string name="about_github">View on GitHub</string>
+    <string name="close">Close</string>
 
+    <!-- certificates -->
     <string name="cert_title">Untrusted certificate</string>
-    <string name="cert_message">The server presented a certificate Android does not trust. This is normal for a self-hosted instance using a self-signed certificate.\n\nOnly continue if you control that server.</string>
+    <string name="cert_message">%1$s presented a certificate Android does not trust. That is normal for a self-hosted instance using a self-signed certificate.\n\nOnly continue if you control this server.</string>
     <string name="cert_continue">Continue</string>
 
+    <!-- misc -->
     <string name="back_exit">Press back again to exit</string>
     <string name="bad_url">Enter a valid http:// or https:// address</string>
+    <string name="choose_file">Choose file</string>
+    <string name="download_started">Downloading %1$s</string>
+    <string name="storage_denied">Storage permission is needed to save the file</string>
+    <string name="no_app_for_link">No app can open this link</string>
 </resources>
