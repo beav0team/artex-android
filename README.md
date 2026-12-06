@@ -11,6 +11,13 @@ no desktop in the loop.
   <img src="docs/screenshot.png" width="300" alt="ARTEX Mobile running a task view">
 </p>
 
+The same app, signed in to an ARTEX instance hosted **on the phone itself**
+(no remote server in the loop):
+
+<p align="left">
+  <img src="docs/panel.png" width="300" alt="ARTEX panel served from the device">
+</p>
+
 ## Why a wrapper instead of a native UI
 
 ARTEX's console is the product: the task graph, the exploration view, the
@@ -67,7 +74,7 @@ No Gradle, no AndroidX, no dependencies — the build is a shell script.
 # requirements: JDK 17, Android SDK (platform android-34+, build-tools), zip
 export ANDROID_HOME=$HOME/android-sdk
 ./build.sh
-# -> dist/artex-mobile-0.1.0.apk
+# -> dist/artex-mobile-<version>.apk
 ```
 
 The script runs `aapt2 → javac → d8 → zipalign → apksigner` and signs with
@@ -93,6 +100,55 @@ resource table of the newest `android.jar` — the script picks the newest
 installed platform that actually loads. This project was developed and built on
 an ARM64 Android device.
 
+## Running ARTEX itself on the same device
+
+A phone can host the panel. The database is the only real obstacle, and it is a
+kernel property, not a disk or CPU one:
+
+- Android kernels are commonly built **without** `CONFIG_SYSVIPC` and without
+  POSIX message queues. PostgreSQL then dies during `initdb` with
+  `could not create shared memory segment: Function not implemented`
+  (`shmget` → `ENOSYS`) — even as root, and even with a writable `/dev/shm`.
+- Docker is unavailable too, so ARTEX runs with `ARTEX_SANDBOX=off` and
+  `ARTEX_ALLOW_UNISOLATED=1`. That is a real degradation: agent Bash executes
+  as the panel's own uid instead of in a disposable worker container.
+
+Two working database routes:
+
+**1. Remote PostgreSQL** (simplest, recommended): point the panel at a managed
+instance and bind it to loopback.
+
+```sh
+ARTEX_PG_DSN='postgres://user:pass@host:5432/artex?sslmode=require' \
+ARTEX_SANDBOX=off ARTEX_ALLOW_UNISOLATED=1 \
+./artex -addr 127.0.0.1:8787
+```
+
+**2. PostgreSQL on the phone via PGlite** (no VM, no root): PGlite is
+PostgreSQL compiled to WASM, so shared memory lives in its own heap and the
+kernel is never asked for `shmget`. `@electric-sql/pglite-socket` exposes it
+over the real wire protocol:
+
+```sh
+npm i @electric-sql/pglite @electric-sql/pglite-socket
+# server.mjs: PGlite.create({dataDir}) + new PGLiteSocketServer({db, port: 5432, maxConnections: 16})
+node server.mjs
+```
+
+Two details matter with that setup:
+
+- The socket server multiplexes several client connections onto **one** backend
+  session, so pgx's prepared-statement cache collides
+  (`prepared statement "stmtcache_…" already exists`, SQLSTATE 42P05). Disable
+  it in the DSN:
+  `?statement_cache_capacity=0&default_query_exec_mode=simple_protocol`
+- Keep the panel on `127.0.0.1`. Sandbox-off means anyone who can reach the
+  port reaches an agent running with your uid. Reach it from a laptop with
+  `ssh -L 8787:127.0.0.1:8787`, not by binding `0.0.0.0`.
+
+On first start ARTEX prints a one-time setup token for `/setup`; the admin
+username is `ARTEX`, and the password you set there is what this app uses.
+
 ## What this app is not
 
 - Not affiliated with the ARTEX project or its authors.
@@ -101,14 +157,6 @@ an ARM64 Android device.
   should not trust.
 - Not a replacement for the console on a desktop. Graph views and wide tables
   are much better on a big screen.
-
-## Server-side note worth knowing
-
-If you host ARTEX itself on Android, PostgreSQL cannot run there: Android
-kernels typically have no System V IPC, and `initdb` fails with
-`shmget: Function not implemented` even as root. Point the panel at a remote
-PostgreSQL with `ARTEX_PG_DSN` instead. That is a property of the kernel, not of
-this client.
 
 ## License
 

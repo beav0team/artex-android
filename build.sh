@@ -27,8 +27,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
 
-VERSION_NAME="0.1.0"
-VERSION_CODE="1"
+VERSION_NAME="0.1.1"
+VERSION_CODE="2"
 MIN_SDK=26
 TARGET_SDK=36
 

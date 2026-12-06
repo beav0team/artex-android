@@ -19,6 +19,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.SslErrorHandler;
@@ -119,6 +120,22 @@ public class MainActivity extends Activity {
             askServer(true);
         } else {
             load();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // singleTop + re-launch: without this, `am start --es artex_url …` against
+        // an already-running app would be silently ignored.
+        String extra = intent == null ? null : intent.getStringExtra("artex_url");
+        if (extra != null && !extra.trim().isEmpty()) {
+            String value = normalize(extra);
+            if (value != null) {
+                saveUrl(value);
+                load();
+            }
         }
     }
 
@@ -388,31 +405,54 @@ public class MainActivity extends Activity {
 
     private void askServer(final boolean firstRun) {
         final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         input.setSingleLine(true);
         input.setHint(R.string.server_hint);
-        input.setText(baseUrl == null ? "http://" : baseUrl);
+        input.setText(baseUrl == null ? "" : baseUrl);
         input.setSelection(input.getText().length());
+
+        // An AlertDialog does not pad a custom view, so without this the field
+        // runs edge to edge and looks broken.
+        FrameLayout holder = new FrameLayout(this);
+        int side = dp(20);
+        holder.setPadding(side, dp(8), side, 0);
+        holder.addView(input, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(R.string.server_title)
                 .setMessage(R.string.server_message)
-                .setView(input)
-                .setPositiveButton(R.string.connect, (d, w) -> {
-                    String value = normalize(input.getText().toString());
-                    if (value == null) {
-                        toast(getString(R.string.bad_url));
-                        askServer(firstRun);
-                        return;
-                    }
-                    saveUrl(value);
-                    load();
-                })
+                .setView(holder)
+                .setPositiveButton(R.string.connect, null) // replaced in onShow
                 .setCancelable(!firstRun);
         if (!firstRun) {
             b.setNegativeButton(R.string.cancel, null);
         }
-        b.show();
+
+        final AlertDialog dialog = b.create();
+
+        // A positive button dismisses the dialog no matter what, which on first
+        // run left the user staring at a blank screen after a typo. Validate
+        // first, dismiss only on success, and keep the keyboard up.
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String value = normalize(input.getText().toString());
+                if (value == null) {
+                    input.setError(getString(R.string.bad_url));
+                    input.requestFocus();
+                    return;
+                }
+                saveUrl(value);
+                dialog.dismiss();
+                load();
+            });
+            input.requestFocus();
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setSoftInputMode(
+                        WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            }
+        });
+        dialog.show();
     }
 
     private void showAbout() {
